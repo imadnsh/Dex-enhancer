@@ -212,8 +212,8 @@ val DefaultOptimizationTips = listOf(
     ),
     OptimizationTip(
         id = "tip_gaming_smart_view",
-        title = "للألعاب وقبضة PS5 استخدم Smart View وليس DeX",
-        explanation = "وضع Wireless DeX يفتح اللعبة في نافذة صغيرة ويجعل الهاتف فارة فقط. استخدم Smart View (نسخ الشاشة بملء الشاشة) لتبقى أزرار اللمس شغالة وتشبك قبضة PS5 DualSense بالبلوتوث مباشرة (PS + Create).",
+        title = "للألعاب وقبضة PS4 / PS5 استخدم Smart View وليس DeX",
+        explanation = "وضع Wireless DeX يفتح اللعبة في نافذة صغيرة ويجعل الهاتف فارة فقط. استخدم Smart View (ملء الشاشة) واربط يد PS4 بالضغط معاً على PS + SHARE (أو يد PS5 بـ PS + Create) لمدة 3–5 ثوانٍ لتظهر باسم Wireless Controller.",
         impactLabel = "ممتاز للألعاب",
         actionType = OptimizationAction.BLUETOOTH_SETTINGS,
         actionLabel = "إعدادات البلوتوث",

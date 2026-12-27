@@ -10,6 +10,7 @@ data class ConnectedControllerInfo(
     val id: Int,
     val name: String,
     val isPlayStation: Boolean,
+    val generationLabel: String = "",
 )
 
 /**
@@ -60,15 +61,23 @@ class GamepadMonitor(
             if (!isGamepad && !isJoystick) return@mapNotNull null
             val name = dev.name.orEmpty().ifBlank { "قبضة تحكم" }
             val lower = name.lowercase()
-            val isPs = lower.contains("dualsense") ||
+            val isSony = dev.vendorId == 0x054C ||
+                lower.contains("dualsense") ||
                 lower.contains("playstation") ||
                 lower.contains("dualshock") ||
-                lower.contains("sony") ||
-                dev.vendorId == 0x054C
+                lower.contains("sony")
+            val generationLabel = when {
+                dev.productId == 0x0CE6 || dev.productId == 0x0DF2 || lower.contains("dualsense") -> "PS5 DualSense"
+                dev.productId == 0x05C4 || dev.productId == 0x09CC || lower.contains("dualshock") -> "PS4 DualShock 4"
+                isSony && lower.contains("wireless controller") -> "PS4 / PS5"
+                isSony -> "PlayStation"
+                else -> ""
+            }
             ConnectedControllerInfo(
                 id = id,
                 name = name,
-                isPlayStation = isPs,
+                isPlayStation = isSony,
+                generationLabel = generationLabel,
             )
         }.distinctBy { it.name }
     }

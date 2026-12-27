@@ -757,15 +757,16 @@ fun HubScreen(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "وضع الألعاب وقبضة PS5 DualSense",
+                                    text = "وضع الألعاب وقبضة PS4 / PS5",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
                                     text = if (psController != null) {
-                                        "متصلة الآن: ${psController.name}"
+                                        val genTag = if (psController.generationLabel.isNotBlank()) " (${psController.generationLabel})" else ""
+                                        "متصلة الآن: ${psController.name}$genTag"
                                     } else {
-                                        "للألعاب استخدم Smart View (وليس DeX) لملء الشاشة ولمس الهاتف مباشرة أو توصيل يد PS5"
+                                        "للألعاب استخدم Smart View (وليس DeX) لملء الشاشة ولمس الهاتف مباشرة أو توصيل يد PS4 / PS5"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (psController != null) EmeraldSignal else InkSecondary,
@@ -774,7 +775,7 @@ fun HubScreen(
                         }
                         if (psController == null) {
                             Text(
-                                text = "لربط قبضة PS5 بالبلوتوث: اضغط مطولاً زري PS + Create (Share) حتى يومض النور الأزرق.",
+                                text = "لربط اليد بالبلوتوث (ستظهر باسم Wireless Controller): أطفئ اليد أولاً ثم اضغط معاً PS + SHARE (لـ PS4) أو PS + Create (لـ PS5) لمدة 3–5 ثوانٍ حتى تومض بسرعة (لا تضغط PS وحده حتى لا تتصل بالجهاز).",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = InkMuted,
                             )
@@ -805,7 +806,7 @@ fun HubScreen(
                                     modifier = Modifier.size(16.dp),
                                 )
                                 Spacer(Modifier.width(6.dp))
-                                Text("Smart View")
+                                Text("Smart View", maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             OutlinedButton(
                                 onClick = onOpenBluetooth,
@@ -825,8 +826,10 @@ fun HubScreen(
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    if (psController != null) "إدارة اليد" else "ربط يد PS5",
+                                    if (psController != null) "إدارة اليد" else "ربط اليد (BT)",
                                     color = if (psController != null) EmeraldSignal else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
