@@ -22,6 +22,23 @@
         android:name="android.permission.ACCESS_COARSE_LOCATION"
         android:maxSdkVersion="32" />
 
+    <!-- Targeted package visibility for Samsung One UI Smart View, Wireless DeX, and Routines -->
+    <queries>
+        <package android:name="com.samsung.android.smartmirroring" />
+        <package android:name="com.sec.android.desktopmode.uiservice" />
+        <package android:name="com.sec.android.app.desktoplauncher" />
+        <package android:name="com.samsung.android.app.routines" />
+        <intent>
+            <action android:name="com.samsung.android.smartmirroring.action.START_CASTING" />
+        </intent>
+        <intent>
+            <action android:name="com.samsung.settings.SMART_VIEW_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="com.samsung.android.desktopmode.action.OPEN_DEX_SETTINGS" />
+        </intent>
+    </queries>
+
     <uses-feature
         android:name="android.hardware.wifi.direct"
         android:required="false" />

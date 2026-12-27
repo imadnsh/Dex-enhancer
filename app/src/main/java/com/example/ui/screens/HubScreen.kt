@@ -25,19 +25,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.DeveloperMode
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SettingsInputAntenna
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Button
@@ -102,10 +106,13 @@ fun HubScreen(
     onTogglePower: () -> Unit,
     onCopy: (String, String) -> Unit,
     onOpenSmartView: () -> Unit,
+    onOpenWirelessDeX: () -> Unit,
+    onOpenBluetooth: () -> Unit,
     onOpenCast: () -> Unit,
     onOpenHotspot: () -> Unit,
     onOpenDeveloperOptions: () -> Unit,
     onOpenWifiPanel: () -> Unit,
+    onOpenLocationSettings: () -> Unit,
     onDismissReadyPrompt: () -> Unit,
     onEscalateAuto: () -> Unit,
     onResetLearnedMode: () -> Unit,
@@ -187,14 +194,14 @@ fun HubScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             StatusPill(text = statusBadgeLabel, accentColor = statusAccent)
-                            if (state.diagnostics.supports5Ghz) {
+                            if (state.diagnostics.supports6Ghz || state.diagnostics.supports5Ghz) {
                                 Surface(
                                     shape = RoundedCornerShape(50),
                                     color = ObsidianCanvas.copy(alpha = 0.65f),
                                     border = BorderStroke(1.dp, EmeraldSignal.copy(alpha = 0.4f)),
                                 ) {
                                     LtrMonoText(
-                                        text = if (state.diagnostics.supports6Ghz) "5/6GHz READY" else "5GHz READY",
+                                        text = if (state.diagnostics.supports6Ghz) "6GHz READY" else "5GHz READY",
                                         color = EmeraldSignal,
                                         fontSizeSp = 10.5f,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -307,6 +314,52 @@ fun HubScreen(
                                 onClick = onOpenWifiPanel,
                                 border = BorderStroke(1.dp, AmberWave),
                                 modifier = Modifier.testTag("enable_wifi_button"),
+                            ) {
+                                Text("تفعيل", color = AmberWave)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Location Services Off Warning (LocalOnlyHotspot / P2P on Android 13-15)
+            if (state.hasPermission && !state.diagnostics.locationEnabled) {
+                item {
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = AmberWave.copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, AmberWave.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LocationOn,
+                                contentDescription = null,
+                                tint = AmberWave,
+                                modifier = Modifier.size(24.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "خدمة الموقع (GPS) متوقفة",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "في بعض إصدارات Android 13–15 قد يرفض النظام تشغيل Local Hotspot أو البحث بدون تفعيل الموقع",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = InkSecondary,
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = onOpenLocationSettings,
+                                border = BorderStroke(1.dp, AmberWave),
+                                modifier = Modifier.testTag("enable_location_button"),
                             ) {
                                 Text("تفعيل", color = AmberWave)
                             }
@@ -532,16 +585,37 @@ fun HubScreen(
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
+                                        .testTag("ready_launch_smart_view_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Cast,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("Smart View", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                OutlinedButton(
+                                    onClick = onOpenWirelessDeX,
+                                    border = BorderStroke(1.dp, CyanPulse),
+                                    modifier = Modifier
+                                        .weight(1f)
                                         .testTag("ready_launch_dex_button"),
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                                         contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
+                                        tint = CyanPulse,
+                                        modifier = Modifier.size(16.dp),
                                     )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("فتح DeX الآن")
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("DeX", color = CyanPulse, maxLines = 1)
                                 }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                            ) {
                                 TextButton(onClick = onDismissReadyPrompt) {
                                     Text("لاحقاً", color = InkSecondary)
                                 }
@@ -652,33 +726,141 @@ fun HubScreen(
                 }
             }
 
+            // Gaming Mode & Live PS5 DualSense Controller Card
+            item {
+                val psController = state.connectedControllers.firstOrNull { it.isPlayStation }
+                    ?: state.connectedControllers.firstOrNull()
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = CockpitCard,
+                    border = BorderStroke(
+                        1.dp,
+                        if (psController != null) EmeraldSignal.copy(alpha = 0.45f) else CyanPulse.copy(alpha = 0.25f),
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SportsEsports,
+                                contentDescription = null,
+                                tint = if (psController != null) EmeraldSignal else CyanPulse,
+                                modifier = Modifier.size(26.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "وضع الألعاب وقبضة PS5 DualSense",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = if (psController != null) {
+                                        "متصلة الآن: ${psController.name}"
+                                    } else {
+                                        "للألعاب استخدم Smart View (وليس DeX) لملء الشاشة ولمس الهاتف مباشرة أو توصيل يد PS5"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (psController != null) EmeraldSignal else InkSecondary,
+                                )
+                            }
+                        }
+                        if (psController == null) {
+                            Text(
+                                text = "لربط قبضة PS5 بالبلوتوث: اضغط مطولاً زري PS + Create (Share) حتى يومض النور الأزرق.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = InkMuted,
+                            )
+                        } else if (state.activeNetwork?.bandLabel?.contains("2.4") == true) {
+                            Text(
+                                text = "تنبيه: أنت على 2.4GHz مع قبضة بلوتوث — قد يحدث تقطيع! بدّل إلى 5GHz (قناة 36) لأقل تأخير.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = AmberWave,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Button(
+                                onClick = onOpenSmartView,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = CyanPulse,
+                                    contentColor = ObsidianCanvas,
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("gaming_open_smart_view"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Cast,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Smart View")
+                            }
+                            OutlinedButton(
+                                onClick = onOpenBluetooth,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (psController != null) EmeraldSignal else CockpitOutline,
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("gaming_open_bluetooth"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Bluetooth,
+                                    contentDescription = null,
+                                    tint = if (psController != null) EmeraldSignal else CyanPulse,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    if (psController != null) "إدارة اليد" else "ربط يد PS5",
+                                    color = if (psController != null) EmeraldSignal else MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Quick Bridge Grid
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionHeader(
                         title = "اختصارات الربط السريع",
-                        subtitle = "انتقل مباشرة لإعدادات العرض دون البحث داخل القوائم",
+                        subtitle = "انتقل مباشرة لإعدادات العرض دون الدخول إلى Google Cast بالخطأ",
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         BridgeActionTile(
-                            title = "Wireless DeX",
-                            subtitle = "فتح Smart View / DeX مباشرة",
-                            icon = Icons.Rounded.DesktopWindows,
-                            accent = CyanPulse,
+                            title = "Smart View",
+                            subtitle = "نسخ الشاشة (الأفضل للألعاب)",
+                            icon = Icons.Rounded.Cast,
+                            accent = EmeraldSignal,
                             onClick = onOpenSmartView,
                             testTag = "bridge_smart_view",
                             modifier = Modifier.weight(1f),
                         )
                         BridgeActionTile(
-                            title = "Miracast / Cast",
-                            subtitle = "قائمة شاشات العرض اللاسلكي",
-                            icon = Icons.Rounded.Cast,
-                            accent = EmeraldSignal,
-                            onClick = onOpenCast,
-                            testTag = "bridge_cast_settings",
+                            title = "Wireless DeX",
+                            subtitle = "وضع سطح المكتب والفارة",
+                            icon = Icons.Rounded.DesktopWindows,
+                            accent = CyanPulse,
+                            onClick = onOpenWirelessDeX,
+                            testTag = "bridge_wireless_dex",
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -688,7 +870,7 @@ fun HubScreen(
                     ) {
                         BridgeActionTile(
                             title = "نقطة الاتصال",
-                            subtitle = "ضبط نطاق 5GHz يدوياً",
+                            subtitle = "حوّل إلى 5GHz و WPA2",
                             icon = Icons.Rounded.WifiTethering,
                             accent = AmberWave,
                             onClick = onOpenHotspot,
@@ -697,13 +879,50 @@ fun HubScreen(
                         )
                         BridgeActionTile(
                             title = "خيارات المطور",
-                            subtitle = "تسريع فحص Wi-Fi والاتصال",
+                            subtitle = "تسريع فحص Wi-Fi",
                             icon = Icons.Rounded.DeveloperMode,
                             accent = InkSecondary,
                             onClick = onOpenDeveloperOptions,
                             testTag = "bridge_dev_options",
                             modifier = Modifier.weight(1f),
                         )
+                    }
+                }
+            }
+
+            // 6GHz / WPA3 Hotspot Compatibility Warning
+            item {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = AmberWave.copy(alpha = 0.08f),
+                    border = BorderStroke(1.dp, AmberWave.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WarningAmber,
+                            contentDescription = null,
+                            tint = AmberWave,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "تنبيه Hotspot لهاتف S25 Ultra (6GHz / WPA3)",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = AmberWave,
+                            )
+                            Text(
+                                text = "هاتفك يدعم 6GHz و WPA3 لكن أغلب الشاشات الصينية والتلفاز لا تتصل بهما — عند استخدام Hotspot اضبط Band على 5GHz و Security على WPA2-Personal.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = InkSecondary,
+                            )
+                        }
                     }
                 }
             }
@@ -731,12 +950,12 @@ fun HubScreen(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "لأسرع اتصال بدون Android Auto",
+                                text = "لو فُتحت لك شاشة Google Cast سابقاً",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "1) اضغط تشغيل الشبكة  2) شغّل Miracast في شاشة السيارة  3) اضغط Wireless DeX بالأعلى",
+                                text = "أجهزة Samsung تقفل أحياناً فتح Smart View من التطبيقات الخارجية — اسحب الشريط العلوي واضغط Smart View مباشرة ثم اختر شاشتك (مع إبقاء Wi-Fi ON).",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = InkSecondary,
                             )

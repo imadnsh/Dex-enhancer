@@ -109,6 +109,7 @@ data class ConnectionProfile(
 
 data class RadioDiagnostics(
     val wifiEnabled: Boolean = false,
+    val locationEnabled: Boolean = true,
     val supports5Ghz: Boolean = false,
     val supports6Ghz: Boolean = false,
     val supportsP2p: Boolean = false,
@@ -135,6 +136,9 @@ enum class OptimizationAction {
     HOTSPOT_SETTINGS,
     WIFI_PANEL,
     SAMSUNG_ROUTINES,
+    BLUETOOTH_SETTINGS,
+    BATTERY_SETTINGS,
+    LOCATION_SETTINGS,
 }
 
 data class OptimizationTip(
@@ -199,6 +203,22 @@ val DefaultProfiles = listOf(
 
 val DefaultOptimizationTips = listOf(
     OptimizationTip(
+        id = "tip_6ghz_wpa3_warning",
+        title = "تنبيه Hotspot: غيّر 6 GHz و WPA3 إلى 5 GHz و WPA2",
+        explanation = "هاتفك S25 Ultra يدعم 6GHz و WPA3، لكن الشاشات الصينية وأغلب أجهزة التلفاز لا تدعمهما! في إعدادات Hotspot اختر Band: 5 GHz و Security: WPA2-Personal لتظهر الشبكة فوراً.",
+        impactLabel = "مهم جداً",
+        actionType = OptimizationAction.HOTSPOT_SETTINGS,
+        actionLabel = "إعدادات Hotspot",
+    ),
+    OptimizationTip(
+        id = "tip_gaming_smart_view",
+        title = "للألعاب وقبضة PS5 استخدم Smart View وليس DeX",
+        explanation = "وضع Wireless DeX يفتح اللعبة في نافذة صغيرة ويجعل الهاتف فارة فقط. استخدم Smart View (نسخ الشاشة بملء الشاشة) لتبقى أزرار اللمس شغالة وتشبك قبضة PS5 DualSense بالبلوتوث مباشرة (PS + Create).",
+        impactLabel = "ممتاز للألعاب",
+        actionType = OptimizationAction.BLUETOOTH_SETTINGS,
+        actionLabel = "إعدادات البلوتوث",
+    ),
+    OptimizationTip(
         id = "tip_5ghz_bt",
         title = "استخدم نطاق 5GHz لمنع تداخل البلوتوث",
         explanation = "معظم الشاشات الصينية تسبب تقطيعاً عند تشغيل Bluetooth Audio مع Miracast على 2.4GHz. تفعيل مجموعة Wi-Fi Direct على 5GHz يفصل القناتين ويقلل التأخير بشكل كبير.",
@@ -229,6 +249,22 @@ val DefaultOptimizationTips = listOf(
         impactLabel = "استقرار أعلى",
         actionType = OptimizationAction.WIFI_PANEL,
         actionLabel = "لوحة Wi-Fi",
+    ),
+    OptimizationTip(
+        id = "tip_battery_unrestricted",
+        title = "منع One UI من إيقاف التطبيق في الخلفية",
+        explanation = "في Galaxy S25 Ultra يوقف النظام شبكات Wi-Fi Direct في الخلفية أثناء الألعاب لتوفير الطاقة. اضبط ديكس لينك على «غير مقيّد / Unrestricted» أو أضفه إلى «تطبيقات لا توضع في وضع السكون أبداً».",
+        impactLabel = "يمنع الفصل",
+        actionType = OptimizationAction.BATTERY_SETTINGS,
+        actionLabel = "إعدادات البطارية",
+    ),
+    OptimizationTip(
+        id = "tip_smartview_dev_menu",
+        title = "قائمة مطوّر Smart View المخفية (لنسبة العرض 16:9)",
+        explanation = "إذا ظهرت اللعبة مقطوعة أو بأسطر سوداء على الشاشة الصينية: افتح Smart View ← الإعدادات ← اضغط على رقم الإصدار 10 مرات وأدخل الكود #00rtsp00 للوصول إلى خيارات عرض الشاشة الثانوية و RTSP المتقدمة.",
+        impactLabel = "متقدم",
+        actionType = OptimizationAction.CAST_SETTINGS,
+        actionLabel = "فتح Smart View",
     ),
     OptimizationTip(
         id = "tip_routines",

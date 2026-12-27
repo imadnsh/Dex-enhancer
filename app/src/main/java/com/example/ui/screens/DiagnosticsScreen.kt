@@ -160,6 +160,8 @@ fun DiagnosticsScreen(
                         CapabilityRow("دعم Wi-Fi Direct (Miracast P2P)", diag.supportsP2p)
                         HorizontalDivider(color = CockpitOutline)
                         CapabilityRow("التزامن الذكي (STA + AP / Local)", diag.supportsStaApConcurrency)
+                        HorizontalDivider(color = CockpitOutline)
+                        CapabilityRow("خدمات الموقع (لـ Local AP والمسح)", diag.locationEnabled)
                     }
                 }
             }

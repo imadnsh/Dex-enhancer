@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.SoftApConfiguration
@@ -21,7 +22,9 @@ import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import com.example.model.ActiveNetworkInfo
 import com.example.model.AutoStepItem
 import com.example.model.AutoStepState
@@ -66,6 +69,7 @@ class WifiLinkEngine(
     private var currentMode: NetworkMode = NetworkMode.P2P_5GHZ
     private var pendingAutoDiscover = false
     private var hasActiveP2pGroup = false
+    private var lastP2pGroupCreatedAtMs = 0L
     private var isStartingSession = false
     private var isDiscoveringPeers = false
     private var sessionGeneration = 0L
@@ -184,6 +188,15 @@ class WifiLinkEngine(
     }
 
     fun isWifiEnabled(): Boolean = wifiManager?.isWifiEnabled == true
+
+    fun isLocationServiceEnabled(): Boolean {
+        return try {
+            val lm = appContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            lm != null && LocationManagerCompat.isLocationEnabled(lm)
+        } catch (_: Exception) {
+            true
+        }
+    }
 
     fun startNetwork(
         mode: NetworkMode,
@@ -412,7 +425,7 @@ class WifiLinkEngine(
 
         // Safety timeout so an unresponsive P2P service never stalls startNetwork
         if (onComplete != null) {
-            mainHandler.postDelayed({ invokeOnce.done() }, 450L)
+            mainHandler.postDelayed({ invokeOnce.done() }, 750L)
         }
 
         try {
@@ -445,43 +458,58 @@ class WifiLinkEngine(
     }
 
     @SuppressLint("MissingPermission")
-    private fun startP2pGroup(prefer5Ghz: Boolean, gen: Long) {
+    private fun startP2pGroup(
+        prefer5Ghz: Boolean,
+        gen: Long,
+        useFixedNonDfsChannel: Boolean = prefer5Ghz,
+        busyRetryUsed: Boolean = false,
+    ) {
         if (gen != sessionGeneration) return
         initialize()
         val manager = p2pManager
         val channel = p2pChannel
+        val modeAttempt = if (prefer5Ghz) NetworkMode.P2P_5GHZ else NetworkMode.P2P_24GHZ
         if (manager == null || channel == null) {
-            val modeAttempt = if (prefer5Ghz) NetworkMode.P2P_5GHZ else NetworkMode.P2P_24GHZ
             handleStepFailure(modeAttempt, "الجهاز لا يدعم Wi-Fi Direct")
             return
         }
 
         if (!isWifiEnabled()) {
-            val modeAttempt = if (prefer5Ghz) NetworkMode.P2P_5GHZ else NetworkMode.P2P_24GHZ
             handleStepFailure(modeAttempt, "Wi-Fi متوقف حالياً")
             return
         }
 
-        val bandText = if (prefer5Ghz) "5GHz" else "2.4GHz"
+        val bandText = when {
+            prefer5Ghz && useFixedNonDfsChannel -> "5GHz (قناة 36 / 5180MHz)"
+            prefer5Ghz -> "5GHz"
+            else -> "2.4GHz"
+        }
         listener.onLog("P2P", "بدء إنشاء مجموعة Wi-Fi Direct على نطاق $bandText")
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val desiredBand = if (prefer5Ghz) {
-                    WifiP2pConfig.GROUP_OWNER_BAND_5GHZ
-                } else {
-                    WifiP2pConfig.GROUP_OWNER_BAND_2GHZ
-                }
-                val config = WifiP2pConfig.Builder()
+                val builder = WifiP2pConfig.Builder()
                     .setNetworkName(if (prefer5Ghz) "DIRECT-DL-DeX5G" else "DIRECT-DL-DeX24")
                     .setPassphrase("DeXLink25")
-                    .setGroupOperatingBand(desiredBand)
                     .enablePersistentMode(false)
-                    .build()
+
+                // Note: setGroupOperatingFrequency and setGroupOperatingBand are mutually exclusive.
+                // On 5GHz, prefer non-DFS Channel 36 (5180 MHz) first so Chinese Miracast displays can see it.
+                if (prefer5Ghz && useFixedNonDfsChannel) {
+                    builder.setGroupOperatingFrequency(5180)
+                } else {
+                    builder.setGroupOperatingBand(
+                        if (prefer5Ghz) {
+                            WifiP2pConfig.GROUP_OWNER_BAND_5GHZ
+                        } else {
+                            WifiP2pConfig.GROUP_OWNER_BAND_2GHZ
+                        },
+                    )
+                }
 
                 manager.createGroup(
                     channel,
-                    config,
+                    builder.build(),
                     object : WifiP2pManager.ActionListener {
                         override fun onSuccess() {
                             if (gen != sessionGeneration) return
@@ -491,10 +519,35 @@ class WifiLinkEngine(
 
                         override fun onFailure(reason: Int) {
                             if (gen != sessionGeneration) return
+                            // One UI occasionally returns BUSY immediately after removeGroup()
+                            if (reason == WifiP2pManager.BUSY && !busyRetryUsed) {
+                                listener.onLog("P2P", "الشريحة مشغولة مؤقتاً — إعادة المحاولة بعد لحظة...")
+                                mainHandler.postDelayed({
+                                    if (gen == sessionGeneration) {
+                                        startP2pGroup(
+                                            prefer5Ghz = prefer5Ghz,
+                                            gen = gen,
+                                            useFixedNonDfsChannel = useFixedNonDfsChannel,
+                                            busyRetryUsed = true,
+                                        )
+                                    }
+                                }, 400L)
+                                return
+                            }
+                            // If fixed Channel 36 (5180 MHz) is rejected by region/driver, retry generic 5GHz band
+                            if (prefer5Ghz && useFixedNonDfsChannel) {
+                                listener.onLog("P2P", "تعذّرت قناة 36 (5180MHz) — تجربة نطاق 5GHz التلقائي...")
+                                startP2pGroup(
+                                    prefer5Ghz = true,
+                                    gen = gen,
+                                    useFixedNonDfsChannel = false,
+                                    busyRetryUsed = busyRetryUsed,
+                                )
+                                return
+                            }
                             val desc = p2pFailureText(reason)
                             if (isAutoModeActive) {
-                                val failedMode = if (prefer5Ghz) NetworkMode.P2P_5GHZ else NetworkMode.P2P_24GHZ
-                                handleStepFailure(failedMode, desc)
+                                handleStepFailure(modeAttempt, desc)
                             } else {
                                 listener.onLog(
                                     "P2P",
@@ -509,12 +562,10 @@ class WifiLinkEngine(
             } else {
                 createDefaultP2pGroup(manager, channel, gen)
             }
-        } catch (se: SecurityException) {
-            val failedMode = if (prefer5Ghz) NetworkMode.P2P_5GHZ else NetworkMode.P2P_24GHZ
-            handleStepFailure(failedMode, "صلاحيات Wi-Fi مطلوبة")
+        } catch (_: SecurityException) {
+            handleStepFailure(modeAttempt, "صلاحيات Wi-Fi مطلوبة")
         } catch (e: Exception) {
-            val failedMode = if (prefer5Ghz) NetworkMode.P2P_5GHZ else NetworkMode.P2P_24GHZ
-            handleStepFailure(failedMode, "فشل بدء الشبكة: ${e.localizedMessage}")
+            handleStepFailure(modeAttempt, "فشل بدء الشبكة: ${e.localizedMessage}")
         }
     }
 
@@ -551,6 +602,7 @@ class WifiLinkEngine(
         if (gen != sessionGeneration) return
         isStartingSession = false
         hasActiveP2pGroup = true
+        lastP2pGroupCreatedAtMs = SystemClock.elapsedRealtime()
         markAutoStepSuccess(currentMode, "جاهز عبر ${currentMode.bandLabel}")
         listener.onStatusChanged(
             EngineStatus.ACTIVE,
@@ -585,7 +637,11 @@ class WifiLinkEngine(
             return
         }
 
+        var myReservation: WifiManager.LocalOnlyHotspotReservation? = null
         listener.onLog("HOTSPOT", "طلب تشغيل نقطة اتصال محلية (LocalOnlyHotspot)...")
+        if (!isLocationServiceEnabled()) {
+            listener.onLog("HOTSPOT", "تنبيه: خدمات الموقع (GPS) متوقفة — قد يرفض النظام تشغيل Local Hotspot", isError = true)
+        }
         try {
             manager.startLocalOnlyHotspot(
                 object : WifiManager.LocalOnlyHotspotCallback() {
@@ -600,6 +656,7 @@ class WifiLinkEngine(
                             listener.onStatusChanged(EngineStatus.ERROR, "تعذّر استلام إعدادات الشبكة المحلية")
                             return
                         }
+                        myReservation = reservation
                         localHotspotReservation = reservation
                         val info = extractHotspotInfo(reservation)
                         markAutoStepSuccess(NetworkMode.LOCAL_HOTSPOT, info.bandLabel)
@@ -620,6 +677,11 @@ class WifiLinkEngine(
 
                     override fun onStopped() {
                         super.onStopped()
+                        // Ignore stale onStopped() callbacks fired when switching from Hotspot to P2P
+                        if (gen != sessionGeneration) return
+                        if (myReservation != null && localHotspotReservation != null && localHotspotReservation !== myReservation) {
+                            return
+                        }
                         isStartingSession = false
                         localHotspotReservation = null
                         listener.onActiveNetworkUpdated(null)
@@ -630,7 +692,12 @@ class WifiLinkEngine(
                     override fun onFailed(reason: Int) {
                         super.onFailed(reason)
                         if (gen != sessionGeneration) return
-                        val desc = hotspotFailureText(reason)
+                        val baseDesc = hotspotFailureText(reason)
+                        val desc = if (!isLocationServiceEnabled()) {
+                            "$baseDesc — فعّل خدمة الموقع (Location/GPS) من الشريط العلوي"
+                        } else {
+                            baseDesc
+                        }
                         handleStepFailure(NetworkMode.LOCAL_HOTSPOT, desc)
                     }
                 },
@@ -774,6 +841,11 @@ class WifiLinkEngine(
         listener.onLog("CONN", "إرسال طلب اتصال PBC إلى ${peer.deviceName} (${peer.deviceAddress})")
 
         try {
+            // Stop active discovery first to reduce BUSY/timeout failures on Samsung One UI
+            if (isDiscoveringPeers) {
+                isDiscoveringPeers = false
+                manager.stopPeerDiscovery(channel, null)
+            }
             manager.connect(
                 channel,
                 config,
@@ -855,6 +927,11 @@ class WifiLinkEngine(
                             )
                             listener.onStatusChanged(EngineStatus.CONNECTED, "تم الاتصال عبر Wi-Fi Direct")
                         } else if (hasActiveP2pGroup && !isStartingSession) {
+                            val elapsed = SystemClock.elapsedRealtime() - lastP2pGroupCreatedAtMs
+                            if (elapsed < 1800L) {
+                                // Ignore transient null group broadcast right after createGroup()
+                                return@requestGroupInfo
+                            }
                             // Group was dropped externally or disconnected
                             hasActiveP2pGroup = false
                             listener.onActiveNetworkUpdated(null)
@@ -925,6 +1002,7 @@ class WifiLinkEngine(
     fun readRadioDiagnostics(existing: RadioDiagnostics): RadioDiagnostics {
         val manager = wifiManager
         val wifiEnabled = manager?.isWifiEnabled == true
+        val locationEnabled = isLocationServiceEnabled()
         val supports5Ghz = manager?.is5GHzBandSupported == true
         val supports6Ghz = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             manager?.is6GHzBandSupported == true
@@ -959,6 +1037,7 @@ class WifiLinkEngine(
 
         return existing.copy(
             wifiEnabled = wifiEnabled,
+            locationEnabled = locationEnabled,
             supports5Ghz = supports5Ghz,
             supports6Ghz = supports6Ghz,
             supportsP2p = supportsP2p,

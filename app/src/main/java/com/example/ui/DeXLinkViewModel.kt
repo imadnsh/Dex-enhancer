@@ -19,6 +19,8 @@ import com.example.model.NetworkMode
 import com.example.model.OptimizationAction
 import com.example.model.OptimizationTip
 import com.example.model.RadioDiagnostics
+import com.example.network.ConnectedControllerInfo
+import com.example.network.GamepadMonitor
 import com.example.network.SystemBridge
 import com.example.network.WifiLinkEngine
 import com.example.network.WifiLinkListener
@@ -59,6 +61,7 @@ data class DeXLinkUiState(
     val autoDiscoverOnStart: Boolean = true,
     val autoPromptCastWhenReady: Boolean = true,
     val diagnostics: RadioDiagnostics = RadioDiagnostics(),
+    val connectedControllers: List<ConnectedControllerInfo> = emptyList(),
     val logs: List<LogEntry> = emptyList(),
     val showReadyCastPrompt: Boolean = false,
 ) {
@@ -73,6 +76,9 @@ class DeXLinkViewModel(application: Application) : AndroidViewModel(application)
 
     private val prefs = DeXLinkPreferences(application)
     private val engine = WifiLinkEngine(application, this)
+    private val gamepadMonitor = GamepadMonitor(application) { controllers ->
+        _uiState.update { it.copy(connectedControllers = controllers) }
+    }
     private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
     private val logSequence = AtomicLong(0L)
 
@@ -84,6 +90,7 @@ class DeXLinkViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         engine.initialize()
+        gamepadMonitor.start()
         refreshPermissionAndDiagnostics()
         addLog("SYS", "تم تشغيل محرك ديكس لينك بنجاح")
 
@@ -339,10 +346,23 @@ class DeXLinkViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun openSmartViewOrDeX() {
-        val result = SystemBridge.openSmartViewOrDeX(getApplication())
+        val result = SystemBridge.openSmartView(getApplication())
         addLog("BRIDGE", result.detail, isError = !result.success)
         if (!result.success) _toastMessage.tryEmit(result.detail)
         dismissReadyPrompt()
+    }
+
+    fun openWirelessDeX() {
+        val result = SystemBridge.openWirelessDeX(getApplication())
+        addLog("BRIDGE", result.detail, isError = !result.success)
+        if (!result.success) _toastMessage.tryEmit(result.detail)
+        dismissReadyPrompt()
+    }
+
+    fun openBluetoothSettings() {
+        val result = SystemBridge.openBluetoothSettings(getApplication())
+        addLog("BRIDGE", result.detail, isError = !result.success)
+        if (!result.success) _toastMessage.tryEmit(result.detail)
     }
 
     fun openCastSettings() {
@@ -375,6 +395,18 @@ class DeXLinkViewModel(application: Application) : AndroidViewModel(application)
         if (!result.success) _toastMessage.tryEmit(result.detail)
     }
 
+    fun openLocationSettings() {
+        val result = SystemBridge.openLocationSettings(getApplication())
+        addLog("BRIDGE", result.detail, isError = !result.success)
+        if (!result.success) _toastMessage.tryEmit(result.detail)
+    }
+
+    fun openBatterySettings() {
+        val result = SystemBridge.openBatteryOptimizationSettings(getApplication())
+        addLog("BRIDGE", result.detail, isError = !result.success)
+        if (!result.success) _toastMessage.tryEmit(result.detail)
+    }
+
     fun openAppSettings() {
         val result = SystemBridge.openAppSettings(getApplication())
         addLog("BRIDGE", result.detail, isError = !result.success)
@@ -387,6 +419,9 @@ class DeXLinkViewModel(application: Application) : AndroidViewModel(application)
             OptimizationAction.HOTSPOT_SETTINGS -> openHotspotSettings()
             OptimizationAction.WIFI_PANEL -> openWifiPanel()
             OptimizationAction.SAMSUNG_ROUTINES -> openSamsungRoutines()
+            OptimizationAction.BLUETOOTH_SETTINGS -> openBluetoothSettings()
+            OptimizationAction.BATTERY_SETTINGS -> openBatterySettings()
+            OptimizationAction.LOCATION_SETTINGS -> openLocationSettings()
             OptimizationAction.NONE -> Unit
         }
     }
@@ -406,7 +441,9 @@ class DeXLinkViewModel(application: Application) : AndroidViewModel(application)
     // WifiLinkListener callbacks
     override fun onStatusChanged(status: EngineStatus, message: String?) {
         val currentActive = _uiState.value.activeNetwork
-        if (status == EngineStatus.CONNECTED && currentActive != null) {
+        if (status == EngineStatus.CONNECTED && currentActive != null &&
+            (currentActive.clientCount > 0 || currentActive.peerIp.isNotBlank() || !currentActive.isGroupOwner)
+        ) {
             val winnerMode = currentActive.mode
             if (winnerMode != NetworkMode.AUTO_SMART) {
                 val reason = if (currentActive.frequencyMhz > 0) {
@@ -487,6 +524,7 @@ class DeXLinkViewModel(application: Application) : AndroidViewModel(application)
 
     override fun onCleared() {
         super.onCleared()
+        gamepadMonitor.stop()
         engine.release()
     }
 }
