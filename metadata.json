@@ -1,0 +1,6 @@
+{
+  "name": "ديكس لينك",
+  "description": "منصة اتصال لاسلكي سريعة لربط هاتف Galaxy S25 Ultra بشاشات السيارة الصينية عبر Wi-Fi Direct 5GHz و Local Hotspot و Miracast و Wireless DeX",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">ديكس لينك</string>
+    <string name="cd_cockpit_banner">رسم توضيحي للاتصال اللاسلكي بين الهاتف وشاشة السيارة</string>
+    <string name="cd_power_button">تشغيل أو إيقاف الشبكة السريعة</string>
+    <string name="cd_copy_value">نسخ القيمة</string>
+    <string name="cd_toggle_password">إظهار أو إخفاء كلمة المرور</string>
+    <string name="cd_refresh_scan">إعادة البحث عن الشاشات</string>
+    <string name="cd_favorite_device">حفظ الشاشة في المفضلة</string>
+    <string name="cd_delete_profile">حذف الملف الشخصي</string>
+    <string name="cd_open_setting">فتح إعداد النظام</string>
+</resources>
+
